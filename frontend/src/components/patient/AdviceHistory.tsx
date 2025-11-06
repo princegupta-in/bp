@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
-import { CheckCircle, XCircle, Clock } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, AlertCircle } from 'lucide-react';
 import { recommendationsAPI } from '../../services/api';
 import { Alert, AlertDescription } from '../ui/alert';
 
@@ -160,6 +160,35 @@ export function AdviceHistory() {
                     {lifestyleAdvice}
                   </p>
                 </div>
+
+                {/* Medications */}
+                {rec.medications && rec.medications.length > 0 && (
+                  <div>
+                    <h4 className="text-sm mb-2 font-medium">Medication Suggestions:</h4>
+                    <Alert className="mb-3">
+                      <AlertCircle className="size-4" />
+                      <AlertDescription className="text-xs">
+                        These medication suggestions are for doctor review only. Do not take any medication without doctor approval.
+                      </AlertDescription>
+                    </Alert>
+                    <div className="space-y-3">
+                      {rec.medications.map((med: any, idx: number) => (
+                        <div key={idx} className="border rounded-lg p-3 bg-accent">
+                          <h5 className="mb-2 font-medium">{med.name}</h5>
+                          <div className="text-sm text-muted-foreground space-y-1">
+                            {med.dosage && <p>Dosage: {med.dosage}</p>}
+                            {med.frequency && <p>Frequency: {med.frequency}</p>}
+                            {med.cost && <p>Cost: ${med.cost.toFixed(2)}</p>}
+                            {med.availability && <p>Availability: {med.availability}</p>}
+                            {med.sideEffects && med.sideEffects.length > 0 && (
+                              <p className="text-xs">Side Effects: {med.sideEffects.join(', ')}</p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {rec.status === 'rejected' && rec.doctorNotes && (
                   <div className="bg-red-50 border border-red-200 rounded p-3">

@@ -117,6 +117,10 @@ const userSchema = new mongoose.Schema({
   registrationNumber: {
     type: String,
     default: ''
+  },
+  emailVerified: {
+    type: Boolean,
+    default: false
   }
 }, {
   timestamps: true

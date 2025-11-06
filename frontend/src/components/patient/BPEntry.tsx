@@ -39,11 +39,13 @@ export function BPEntry({ user }: BPEntryProps) {
   const [diastolic, setDiastolic] = useState('');
   const [pulse, setPulse] = useState('');
   const [isIoT, setIsIoT] = useState(false);
-  const [currentAdvice, setCurrentAdvice] = useState<AIAdvice | null>(null);
+  const [recommendations, setRecommendations] = useState<any[]>([]);
   const [selectedDoctors, setSelectedDoctors] = useState<string[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [doctors, setDoctors] = useState<any[]>([]);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
   useEffect(() => {
     // Fetch approved doctors
@@ -63,15 +65,29 @@ export function BPEntry({ user }: BPEntryProps) {
       }
     };
     fetchDoctors();
+    
+    // Fetch recent recommendations
+    fetchRecommendations();
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const fetchRecommendations = async () => {
+    try {
+      const response = await recommendationsAPI.getAll({ limit: 5 });
+      if (response.success && response.data) {
+        setRecommendations(response.data);
+      }
+    } catch (err) {
+      console.error('Failed to load recommendations:', err);
+    }
+  };
+
+  const handleAddReading = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setIsGenerating(true);
+    setSuccess('');
+    setIsSaving(true);
 
     try {
-      // First, save the BP reading
       const bpReading = {
         systolic: parseInt(systolic),
         diastolic: parseInt(diastolic),
@@ -81,101 +97,56 @@ export function BPEntry({ user }: BPEntryProps) {
 
       const bpResponse = await bpReadingsAPI.create(bpReading);
       
-      if (!bpResponse.success) {
+      if (bpResponse.success) {
+        setSuccess('BP reading saved successfully!');
+        // Reset form
+        setSystolic('');
+        setDiastolic('');
+        setPulse('');
+        // Refresh recommendations
+        fetchRecommendations();
+      } else {
         throw new Error('Failed to save BP reading');
       }
+    } catch (err: any) {
+      setError(err.message || 'Failed to save BP reading. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
-      // Then generate recommendation
+  const handleGenerateRecommendation = async () => {
+    setError('');
+    setSuccess('');
+    setIsGenerating(true);
+
+    try {
       const recResponse = await recommendationsAPI.generate(
         selectedDoctors.length > 0 ? selectedDoctors : undefined
       );
 
       if (recResponse.success && recResponse.data) {
-        const recommendation = recResponse.data;
-        
-        // Transform medications to match UI format if needed
-        const medications = (recommendation.medications || []).map((med: any) => {
-          // If medication already has companies array, use it
-          if (med.companies && Array.isArray(med.companies)) {
-            return med;
-          }
-          // Otherwise, transform the medication structure
-          return {
-            name: med.name || 'Unknown Medication',
-            dosage: med.dosage || '',
-            frequency: med.frequency || '',
-            cost: med.cost || 0,
-            companies: med.companies || [
-              {
-                name: 'Generic',
-                price: med.cost ? `$${med.cost.toFixed(2)}` : 'Price not available'
-              }
-            ],
-            availability: med.availability || 'high',
-            sideEffects: med.sideEffects || []
-          };
-        });
-        
-        setCurrentAdvice({
-          id: recommendation._id || recommendation.id,
-          timestamp: recommendation.createdAt || new Date().toISOString(),
-          bpReading: {
-            systolic: bpReading.systolic,
-            diastolic: bpReading.diastolic,
-            pulse: bpReading.heartRate,
-          },
-          lifestyleAdvice: recommendation.lifestyleAdvice || recommendation.advice || '',
-          medications: medications,
-          status: recommendation.status || 'pending',
-          assignedDoctors: recommendation.assignedDoctorIds || selectedDoctors,
-        });
+        setSuccess('AI recommendation generated successfully!');
+        setSelectedDoctors([]);
+        // Refresh recommendations
+        fetchRecommendations();
       } else {
         throw new Error('Failed to generate recommendation');
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to process BP reading. Please try again.');
+      setError(err.message || 'Failed to generate recommendation. Please try again.');
     } finally {
       setIsGenerating(false);
     }
   };
 
-  const handleSendToDoctor = async () => {
-    if (currentAdvice && selectedDoctors.length > 0) {
-      try {
-        await recommendationsAPI.assign(currentAdvice.id, selectedDoctors);
-        setCurrentAdvice({
-          ...currentAdvice,
-          assignedDoctors: selectedDoctors,
-        });
-        alert(`Advice sent to ${selectedDoctors.length} doctor(s) for review!`);
-        // Reset form
-        setSystolic('');
-        setDiastolic('');
-        setPulse('');
-        setCurrentAdvice(null);
-        setSelectedDoctors([]);
-      } catch (err: any) {
-        setError(err.message || 'Failed to assign doctors. Please try again.');
-      }
-    }
-  };
-
-  const handleDoctorToggle = (doctorId: string) => {
-    setSelectedDoctors(prev => {
-      if (prev.includes(doctorId)) {
-        return prev.filter(id => id !== doctorId);
-      } else {
-        return [...prev, doctorId];
-      }
-    });
-  };
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl mb-2">Blood Pressure Dashboard</h2>
         <p className="text-muted-foreground">
-          Enter your blood pressure reading to receive AI-powered health insights
+          Record your blood pressure readings and view AI-powered health recommendations
         </p>
       </div>
 
@@ -186,10 +157,16 @@ export function BPEntry({ user }: BPEntryProps) {
         </Alert>
       )}
 
+      {success && (
+        <Alert className="bg-green-50 border-green-200">
+          <AlertDescription className="text-green-700">{success}</AlertDescription>
+        </Alert>
+      )}
+
       {/* BP Entry Form */}
       <Card className="p-6">
-        <h3 className="text-xl mb-4">Record Blood Pressure</h3>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <h3 className="text-xl mb-4">Add Blood Pressure Reading</h3>
+        <form onSubmit={handleAddReading} className="space-y-4">
           <div className="flex items-center gap-2 mb-4">
             <Checkbox
               id="iot-mode"
@@ -253,132 +230,148 @@ export function BPEntry({ user }: BPEntryProps) {
             </div>
           )}
 
-          <Button type="submit" disabled={isIoT || isGenerating}>
-            {isGenerating ? 'Generating AI Insights...' : 'Get AI Insights'}
+          <Button type="submit" disabled={isIoT || isSaving}>
+            {isSaving ? 'Saving...' : 'Add Reading'}
           </Button>
         </form>
       </Card>
 
-      {/* AI Generated Advice */}
-      {currentAdvice && (
+      {/* Generate AI Recommendation Section */}
+      <Card className="p-6">
+        <h3 className="text-xl mb-4">Generate AI Recommendation</h3>
+        <p className="text-sm text-muted-foreground mb-4">
+          Generate AI-powered health recommendations based on your recent BP readings
+        </p>
+        {doctors.length > 0 && (
+          <div className="mb-4">
+            <Label className="mb-2 block">Select Doctors to Review (Optional)</Label>
+            <div className="space-y-2">
+              {doctors.map(doctor => (
+                <div key={doctor.id} className="flex items-center gap-2">
+                  <Checkbox
+                    id={`select-doctor-${doctor.id}`}
+                    checked={selectedDoctors.includes(doctor.id)}
+                    onCheckedChange={() => {
+                      setSelectedDoctors(prev => {
+                        if (prev.includes(doctor.id)) {
+                          return prev.filter(id => id !== doctor.id);
+                        } else {
+                          return [...prev, doctor.id];
+                        }
+                      });
+                    }}
+                  />
+                  <Label htmlFor={`select-doctor-${doctor.id}`} className="cursor-pointer">
+                    {doctor.name} {doctor.specialization ? `(${doctor.specialization})` : ''}
+                  </Label>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <Button 
+          onClick={handleGenerateRecommendation} 
+          disabled={isGenerating}
+          className="w-full"
+        >
+          {isGenerating ? 'Generating Recommendation...' : 'Generate AI Recommendation'}
+        </Button>
+        {doctors.length === 0 && (
+          <Alert className="mt-4">
+            <AlertCircle className="size-4" />
+            <AlertDescription>
+              No approved doctors found. You can still generate recommendations, but they won't be sent for review.
+            </AlertDescription>
+          </Alert>
+        )}
+      </Card>
+
+      {/* AI Recommendations List */}
+      {recommendations.length > 0 && (
         <Card className="p-6">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <h3 className="text-xl mb-1">AI Health Insights</h3>
-              <p className="text-sm text-muted-foreground">
-                Reading: {currentAdvice.bpReading.systolic}/{currentAdvice.bpReading.diastolic} mmHg, 
-                Pulse: {currentAdvice.bpReading.pulse} bpm
-              </p>
-            </div>
-            <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-300">
-              <AlertCircle className="size-3 mr-1" />
-              Not Approved Yet
-            </Badge>
-          </div>
+          <h3 className="text-xl mb-4">Recent AI Recommendations</h3>
+          <div className="space-y-4">
+            {recommendations.map((rec) => {
+              const lifestyleAdvice = typeof rec.lifestyleAdvice === 'string' 
+                ? rec.lifestyleAdvice 
+                : Array.isArray(rec.lifestyleAdvice) 
+                  ? rec.lifestyleAdvice.join('\n')
+                  : 'No advice available';
+              
+              return (
+                <div key={rec._id || rec.id} className="border rounded-lg p-4">
+                  <div className="flex items-start justify-between mb-4">
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <Badge variant="outline" className={
+                          rec.status === 'approved' ? 'bg-green-50 text-green-700 border-green-300' :
+                          rec.status === 'rejected' ? 'bg-red-50 text-red-700 border-red-300' :
+                          rec.status === 'modified' ? 'bg-blue-50 text-blue-700 border-blue-300' :
+                          'bg-yellow-50 text-yellow-700 border-yellow-300'
+                        }>
+                          {rec.status || 'Pending'}
+                        </Badge>
+                        <span className="text-sm text-muted-foreground">
+                          {new Date(rec.createdAt || rec.timestamp).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
 
-          {/* Lifestyle Advice */}
-          <div className="mb-6">
-            <h4 className="mb-2">Lifestyle Recommendations</h4>
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-              <p className="whitespace-pre-line text-sm">{currentAdvice.lifestyleAdvice}</p>
-            </div>
-          </div>
+                  {/* Lifestyle Advice */}
+                  <div className="mb-4">
+                    <h4 className="mb-2 text-sm font-medium">Lifestyle Recommendations</h4>
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <p className="whitespace-pre-line text-sm">{lifestyleAdvice}</p>
+                    </div>
+                  </div>
 
-          {/* Medication Suggestions (Doctor Only) */}
-          <div className="mb-6">
-            <div className="flex items-center gap-2 mb-3">
-              <h4>Medication Options</h4>
-              <Badge variant="secondary">Doctor Review Required</Badge>
-            </div>
-            <Alert className="mb-4">
-              <AlertCircle className="size-4" />
-              <AlertDescription>
-                These medication suggestions are for doctor review only. Do not take any medication without doctor approval.
-              </AlertDescription>
-            </Alert>
-            <div className="space-y-4">
-              {currentAdvice.medications && currentAdvice.medications.length > 0 ? (
-                currentAdvice.medications.map((med, idx) => (
-                  <div key={idx} className="border rounded-lg p-4">
-                    <h5 className="mb-2">{med.name}</h5>
-                    {med.dosage && (
-                      <p className="text-sm text-muted-foreground mb-2">
-                        Dosage: {med.dosage} • Frequency: {med.frequency || 'As prescribed'}
-                      </p>
-                    )}
-                    {med.companies && Array.isArray(med.companies) && med.companies.length > 0 ? (
-                      <div className="grid md:grid-cols-3 gap-3">
-                        {med.companies.map((company: any, cidx: number) => (
-                          <div key={cidx} className="bg-accent rounded p-3 text-sm">
-                            <div className="font-medium">{company.name || 'Generic'}</div>
-                            <div className="text-muted-foreground">
-                              {company.price || (med.cost ? `$${med.cost.toFixed(2)}` : 'Price not available')}
+                  {/* Medications */}
+                  {rec.medications && rec.medications.length > 0 && (
+                    <div className="mb-4">
+                      <div className="flex items-center gap-2 mb-3">
+                        <h4 className="text-sm font-medium">Medication Suggestions</h4>
+                        <Badge variant="secondary">Doctor Review Required</Badge>
+                      </div>
+                      <Alert className="mb-3">
+                        <AlertCircle className="size-4" />
+                        <AlertDescription className="text-xs">
+                          These medication suggestions are for doctor review only. Do not take any medication without doctor approval.
+                        </AlertDescription>
+                      </Alert>
+                      <div className="space-y-3">
+                        {rec.medications.map((med: any, idx: number) => (
+                          <div key={idx} className="border rounded-lg p-3">
+                            <h5 className="mb-2 font-medium">{med.name}</h5>
+                            <div className="text-sm text-muted-foreground space-y-1">
+                              {med.dosage && <p>Dosage: {med.dosage}</p>}
+                              {med.frequency && <p>Frequency: {med.frequency}</p>}
+                              {med.cost && <p>Cost: ${med.cost.toFixed(2)}</p>}
+                              {med.availability && <p>Availability: {med.availability}</p>}
+                              {med.sideEffects && med.sideEffects.length > 0 && (
+                                <p className="text-xs">Side Effects: {med.sideEffects.join(', ')}</p>
+                              )}
                             </div>
                           </div>
                         ))}
                       </div>
-                    ) : (
-                      <div className="bg-accent rounded p-3 text-sm">
-                        <div className="font-medium">Cost</div>
-                        <div className="text-muted-foreground">
-                          {med.cost ? `$${med.cost.toFixed(2)}` : 'Price not available'}
-                        </div>
-                        {med.availability && (
-                          <div className="text-xs text-muted-foreground mt-1">
-                            Availability: {med.availability}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {med.sideEffects && med.sideEffects.length > 0 && (
-                      <div className="mt-2 text-xs text-muted-foreground">
-                        <strong>Side Effects:</strong> {med.sideEffects.join(', ')}
-                      </div>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p className="text-sm text-muted-foreground">No medication suggestions at this time.</p>
-              )}
-            </div>
-          </div>
+                    </div>
+                  )}
 
-          {/* Send to Doctor */}
-          {doctors.length > 0 && (
-            <div className="border-t pt-4">
-              <h4 className="mb-3">Send to Doctor for Approval</h4>
-              <div className="space-y-2 mb-4">
-                {doctors.map(doctor => (
-                  <div key={doctor.id} className="flex items-center gap-2">
-                    <Checkbox
-                      id={`select-doctor-${doctor.id}`}
-                      checked={selectedDoctors.includes(doctor.id)}
-                      onCheckedChange={() => handleDoctorToggle(doctor.id)}
-                    />
-                    <Label htmlFor={`select-doctor-${doctor.id}`} className="cursor-pointer">
-                      {doctor.name} {doctor.specialization ? `(${doctor.specialization})` : ''}
-                    </Label>
-                  </div>
-                ))}
-              </div>
-              <Button
-                onClick={handleSendToDoctor}
-                disabled={selectedDoctors.length === 0}
-              >
-                Send to Selected Doctor(s)
-              </Button>
-            </div>
-          )}
-          {doctors.length === 0 && (
-            <div className="border-t pt-4">
-              <Alert>
-                <AlertCircle className="size-4" />
-                <AlertDescription>
-                  No approved doctors found. Please request to link with doctors from your profile page.
-                </AlertDescription>
-              </Alert>
-            </div>
-          )}
+                  {rec.doctorNotes && (
+                    <div className={`rounded-lg p-3 ${
+                      rec.status === 'approved' ? 'bg-green-50 border border-green-200' :
+                      rec.status === 'rejected' ? 'bg-red-50 border border-red-200' :
+                      'bg-blue-50 border border-blue-200'
+                    }`}>
+                      <p className="text-xs font-medium mb-1">Doctor's Notes:</p>
+                      <p className="text-sm">{rec.doctorNotes}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </Card>
       )}
     </div>

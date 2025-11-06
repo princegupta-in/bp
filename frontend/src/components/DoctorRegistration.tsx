@@ -29,14 +29,49 @@ export function DoctorRegistration({ onNavigate, onRegister }: DoctorRegistratio
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [sendingOTP, setSendingOTP] = useState(false);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
+  const handleSendOTP = async () => {
+    if (!formData.email) {
+      setError('Please enter your email first');
+      return;
+    }
+
+    setError('');
+    setSendingOTP(true);
+    
+    try {
+      const response = await authAPI.sendRegistrationOTP(formData.email);
+      if (response.success) {
+        setOtpSent(true);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to send OTP. Please try again.');
+    } finally {
+      setSendingOTP(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    
+    if (!otpSent) {
+      setError('Please send and verify OTP first');
+      return;
+    }
+
+    if (!otp || otp.length !== 6) {
+      setError('Please enter a valid 6-digit OTP');
+      return;
+    }
+
     setLoading(true);
     
     try {
@@ -44,6 +79,7 @@ export function DoctorRegistration({ onNavigate, onRegister }: DoctorRegistratio
         email: formData.email,
         password: formData.password,
         role: 'doctor' as const,
+        otp: otp,
         doctorName: formData.name,
         specialization: formData.specialization,
         education: formData.education,
@@ -141,6 +177,55 @@ export function DoctorRegistration({ onNavigate, onRegister }: DoctorRegistratio
                     required
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* Email Verification */}
+            <div>
+              <h2 className="text-xl mb-4">Email Verification</h2>
+              <div className="space-y-4">
+                <div className="flex gap-2">
+                  <div className="flex-1 space-y-2">
+                    <Label htmlFor="otp">Verification Code (OTP) *</Label>
+                    <Input
+                      id="otp"
+                      type="text"
+                      placeholder="Enter 6-digit OTP"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      maxLength={6}
+                      disabled={!otpSent}
+                      required
+                    />
+                  </div>
+                </div>
+                {!otpSent ? (
+                  <Button
+                    type="button"
+                    onClick={handleSendOTP}
+                    disabled={sendingOTP || !formData.email}
+                    variant="outline"
+                  >
+                    {sendingOTP ? 'Sending OTP...' : 'Send OTP to Email'}
+                  </Button>
+                ) : (
+                  <div className="flex gap-2">
+                    <Alert className="flex-1">
+                      <AlertDescription>
+                        OTP sent to {formData.email}. Please check your email and enter the code above.
+                      </AlertDescription>
+                    </Alert>
+                    <Button
+                      type="button"
+                      onClick={handleSendOTP}
+                      disabled={sendingOTP}
+                      variant="outline"
+                      size="sm"
+                    >
+                      Resend
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
 

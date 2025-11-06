@@ -3,6 +3,7 @@ import { LandingPage } from './components/LandingPage';
 import { PatientRegistration } from './components/PatientRegistration';
 import { DoctorRegistration } from './components/DoctorRegistration';
 import { Login } from './components/Login';
+import { ForgotPassword } from './components/ForgotPassword';
 import { PatientDashboard } from './components/PatientDashboard';
 import { DoctorDashboard } from './components/DoctorDashboard';
 import { authService } from './services/auth';
@@ -105,6 +106,8 @@ export default function App() {
         return <DoctorRegistration onNavigate={setCurrentPage} onRegister={handleLogin} />;
       case 'login':
         return <Login onNavigate={setCurrentPage} onLogin={handleLogin} />;
+      case 'forgot-password':
+        return <ForgotPassword onNavigate={setCurrentPage} />;
       case 'patient-dashboard':
         return user && user.type === 'patient' ? (
           <PatientDashboard user={user} onLogout={handleLogout} />

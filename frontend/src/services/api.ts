@@ -50,10 +50,19 @@ async function apiRequest<T>(
 
 // Auth API
 export const authAPI = {
+  sendRegistrationOTP: async (email: string) => {
+    const response = await apiRequest<{ message: string }>('/auth/send-registration-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }, false);
+    return response;
+  },
+
   register: async (userData: {
     email: string;
     password: string;
     role: 'patient' | 'doctor';
+    otp: string;
     doctorIds?: string[];
     [key: string]: any;
   }) => {
@@ -66,11 +75,19 @@ export const authAPI = {
     }>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(userData),
-    });
+    }, false);
     return response;
   },
 
-  login: async (email: string, password: string) => {
+  sendLoginOTP: async (email: string, password: string) => {
+    const response = await apiRequest<{ message: string }>('/auth/send-login-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }, false);
+    return response;
+  },
+
+  login: async (email: string, password: string, otp: string) => {
     const response = await apiRequest<{
       id: string;
       email: string;
@@ -79,8 +96,24 @@ export const authAPI = {
       token: string;
     }>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
+      body: JSON.stringify({ email, password, otp }),
+    }, false);
+    return response;
+  },
+
+  forgotPassword: async (email: string) => {
+    const response = await apiRequest<{ message: string }>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }, false);
+    return response;
+  },
+
+  resetPassword: async (email: string, otp: string, newPassword: string) => {
+    const response = await apiRequest<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, otp, newPassword }),
+    }, false);
     return response;
   },
 
