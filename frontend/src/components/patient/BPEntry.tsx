@@ -9,6 +9,7 @@ import { User } from '../../App';
 import { Activity, Wifi, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '../ui/alert';
 import { bpReadingsAPI, recommendationsAPI, usersAPI } from '../../services/api';
+import { DailyBPProgress } from './DailyBPProgress';
 
 interface BPEntryProps {
   user: User;
@@ -46,6 +47,8 @@ export function BPEntry({ user }: BPEntryProps) {
   const [doctors, setDoctors] = useState<any[]>([]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [dailyStatus, setDailyStatus] = useState<any>(null);
+  const [loadingStatus, setLoadingStatus] = useState(true);
 
   useEffect(() => {
     // Fetch approved doctors
@@ -68,7 +71,24 @@ export function BPEntry({ user }: BPEntryProps) {
     
     // Fetch recent recommendations
     fetchRecommendations();
+    
+    // Fetch daily status
+    fetchDailyStatus();
   }, []);
+
+  const fetchDailyStatus = async () => {
+    try {
+      setLoadingStatus(true);
+      const response = await bpReadingsAPI.getDailyStatus();
+      if (response.success && response.data) {
+        setDailyStatus(response.data);
+      }
+    } catch (err) {
+      console.error('Failed to load daily status:', err);
+    } finally {
+      setLoadingStatus(false);
+    }
+  };
 
   const fetchRecommendations = async () => {
     try {
@@ -85,6 +105,19 @@ export function BPEntry({ user }: BPEntryProps) {
     e.preventDefault();
     setError('');
     setSuccess('');
+    
+    // Check if all 5 readings are already done
+    if (dailyStatus?.isComplete) {
+      setError("You've already entered all 5 readings for today.");
+      return;
+    }
+
+    // Check if can add reading
+    if (!dailyStatus?.canAddReading && !dailyStatus?.isComplete) {
+      setError('No valid time slot available. Please enter reading during: Morning (6-7 AM), Late Morning (10-11 AM), Afternoon (2-3 PM), Evening (6-7 PM), or Night (9-10 PM)');
+      return;
+    }
+
     setIsSaving(true);
 
     try {
@@ -93,6 +126,7 @@ export function BPEntry({ user }: BPEntryProps) {
         diastolic: parseInt(diastolic),
         heartRate: parseInt(pulse),
         source: isIoT ? 'iot' : 'manual' as const,
+        timeSlot: dailyStatus?.currentSlot || undefined,
       };
 
       const bpResponse = await bpReadingsAPI.create(bpReading);
@@ -103,10 +137,13 @@ export function BPEntry({ user }: BPEntryProps) {
         setSystolic('');
         setDiastolic('');
         setPulse('');
-        // Refresh recommendations
+        // Refresh daily status and recommendations
+        fetchDailyStatus();
         fetchRecommendations();
+        // Trigger refresh event for DailyBPProgress
+        window.dispatchEvent(new Event('bp-reading-added'));
       } else {
-        throw new Error('Failed to save BP reading');
+        throw new Error(bpResponse.message || 'Failed to save BP reading');
       }
     } catch (err: any) {
       setError(err.message || 'Failed to save BP reading. Please try again.');
@@ -150,6 +187,9 @@ export function BPEntry({ user }: BPEntryProps) {
         </p>
       </div>
 
+      {/* Daily BP Progress */}
+      <DailyBPProgress onRefresh={fetchDailyStatus} />
+
       {error && (
         <Alert variant="destructive">
           <AlertCircle className="size-4" />
@@ -166,6 +206,14 @@ export function BPEntry({ user }: BPEntryProps) {
       {/* BP Entry Form */}
       <Card className="p-6">
         <h3 className="text-xl mb-4">Add Blood Pressure Reading</h3>
+        {dailyStatus?.isComplete && (
+          <Alert className="mb-4 bg-yellow-50 border-yellow-200">
+            <AlertCircle className="size-4" />
+            <AlertDescription className="text-yellow-700">
+              You've already entered all 5 readings for today.
+            </AlertDescription>
+          </Alert>
+        )}
         <form onSubmit={handleAddReading} className="space-y-4">
           <div className="flex items-center gap-2 mb-4">
             <Checkbox
@@ -230,8 +278,11 @@ export function BPEntry({ user }: BPEntryProps) {
             </div>
           )}
 
-          <Button type="submit" disabled={isIoT || isSaving}>
-            {isSaving ? 'Saving...' : 'Add Reading'}
+          <Button 
+            type="submit" 
+            disabled={isIoT || isSaving || dailyStatus?.isComplete || !dailyStatus?.canAddReading}
+          >
+            {isSaving ? 'Saving...' : dailyStatus?.isComplete ? 'All Readings Complete' : 'Add Reading'}
           </Button>
         </form>
       </Card>

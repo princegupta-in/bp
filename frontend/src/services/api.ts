@@ -133,10 +133,18 @@ export const bpReadingsAPI = {
     heartRate: number;
     source?: 'manual' | 'iot';
     notes?: string;
+    timeSlot?: string;
   }) => {
     const response = await apiRequest<any>('/bp-readings', {
       method: 'POST',
       body: JSON.stringify(reading),
+    });
+    return response;
+  },
+
+  getDailyStatus: async () => {
+    const response = await apiRequest<any>('/bp-readings/daily-status', {
+      method: 'GET',
     });
     return response;
   },

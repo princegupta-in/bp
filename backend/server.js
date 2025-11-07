@@ -14,6 +14,7 @@ import recommendationRoutes from './routes/recommendations.js';
 import chatbotRoutes from './routes/chatbot.js';
 import userRoutes from './routes/users.js';
 import doctorDashboardRoutes from './routes/doctorDashboard.js';
+import { initializeNotificationScheduler } from './services/bpNotificationService.js';
 
 // Connect to database
 connectDB();
@@ -68,7 +69,10 @@ app.use((req, res) => {
 // Start server
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+  
+  // Initialize BP notification scheduler after server starts
+  await initializeNotificationScheduler();
 });
 

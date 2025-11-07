@@ -2,6 +2,7 @@ import express from 'express';
 import { body, validationResult } from 'express-validator';
 import { protect } from '../middleware/auth.js';
 import BPReading from '../models/BPReading.js';
+import { getCurrentTimeSlot, getStartOfDay, getEndOfDay, getAllTimeSlots } from '../utils/timeSlotHelper.js';
 
 const router = express.Router();
 
@@ -9,19 +10,21 @@ const router = express.Router();
 router.use(protect);
 
 // @route   POST /api/bp-readings
-// @desc    Create a new BP reading
+// @desc    Create a new BP reading with time slot enforcement
 // @access  Private (Patient only)
 router.post('/', [
   body('systolic').isInt({ min: 50, max: 300 }),
   body('diastolic').isInt({ min: 30, max: 200 }),
   body('heartRate').isInt({ min: 30, max: 250 }),
-  body('source').optional().isIn(['manual', 'iot'])
+  body('source').optional().isIn(['manual', 'iot']),
+  body('timeSlot').optional().isIn(['morning', 'late-morning', 'afternoon', 'evening', 'night'])
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({
         success: false,
+        message: errors.array()[0].msg || 'Validation failed',
         errors: errors.array()
       });
     }
@@ -34,7 +37,55 @@ router.post('/', [
       });
     }
 
-    const { systolic, diastolic, heartRate, source, notes } = req.body;
+    const { systolic, diastolic, heartRate, source, notes, timeSlot: providedTimeSlot } = req.body;
+    const now = new Date();
+    const readingDate = getStartOfDay(now);
+    
+    // Determine time slot - use provided or auto-detect
+    let timeSlot = providedTimeSlot || getCurrentTimeSlot(now);
+    
+    if (!timeSlot) {
+      return res.status(400).json({
+        success: false,
+        message: 'No valid time slot available. Please enter reading during: Morning (6-7 AM), Late Morning (10-11 AM), Afternoon (2-3 PM), Evening (6-7 PM), or Night (9-10 PM)'
+      });
+    }
+
+    // Check if user already has 5 readings for today
+    const todayStart = getStartOfDay(now);
+    const todayEnd = getEndOfDay(now);
+    
+    const todayReadings = await BPReading.find({
+      patientId: req.user._id,
+      readingDate: {
+        $gte: todayStart,
+        $lte: todayEnd
+      }
+    });
+
+    if (todayReadings.length >= 5) {
+      return res.status(400).json({
+        success: false,
+        message: "You've already entered all 5 readings for today."
+      });
+    }
+
+    // Check if this time slot is already filled for today
+    const existingSlotReading = await BPReading.findOne({
+      patientId: req.user._id,
+      readingDate: {
+        $gte: todayStart,
+        $lte: todayEnd
+      },
+      timeSlot: timeSlot
+    });
+
+    if (existingSlotReading) {
+      return res.status(400).json({
+        success: false,
+        message: `You've already entered a reading for ${getAllTimeSlots().find(s => s.id === timeSlot)?.name || timeSlot} today.`
+      });
+    }
 
     const reading = await BPReading.create({
       patientId: req.user._id,
@@ -43,7 +94,9 @@ router.post('/', [
       heartRate,
       source: source || 'manual',
       notes: notes || '',
-      timestamp: new Date()
+      timestamp: now,
+      timeSlot: timeSlot,
+      readingDate: readingDate
     });
 
     res.status(201).json({
@@ -52,6 +105,15 @@ router.post('/', [
     });
   } catch (error) {
     console.error('Create BP reading error:', error);
+    
+    // Handle duplicate key error (unique index violation)
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message: 'This time slot has already been filled for today.'
+      });
+    }
+    
     res.status(500).json({
       success: false,
       message: 'Server error'
@@ -161,6 +223,71 @@ router.get('/trend', async (req, res) => {
   } catch (error) {
     console.error('Get BP trend error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// @route   GET /api/bp-readings/daily-status
+// @desc    Get daily BP reading status for today
+// @access  Private (Patient only)
+router.get('/daily-status', async (req, res) => {
+  try {
+    if (req.user.role !== 'patient') {
+      return res.status(403).json({
+        success: false,
+        message: 'Only patients can view daily status'
+      });
+    }
+
+    const now = new Date();
+    const todayStart = getStartOfDay(now);
+    const todayEnd = getEndOfDay(now);
+    
+    const todayReadings = await BPReading.find({
+      patientId: req.user._id,
+      readingDate: {
+        $gte: todayStart,
+        $lte: todayEnd
+      }
+    }).sort({ timeSlot: 1 });
+
+    const slots = getAllTimeSlots();
+    const completedSlots = todayReadings.map(r => r.timeSlot);
+    const slotStatus = slots.map(slot => ({
+      ...slot,
+      completed: completedSlots.includes(slot.id),
+      reading: todayReadings.find(r => r.timeSlot === slot.id) || null
+    }));
+
+    // Calculate daily average
+    let avgSystolic = 0;
+    let avgDiastolic = 0;
+    if (todayReadings.length > 0) {
+      avgSystolic = Math.round(todayReadings.reduce((sum, r) => sum + r.systolic, 0) / todayReadings.length);
+      avgDiastolic = Math.round(todayReadings.reduce((sum, r) => sum + r.diastolic, 0) / todayReadings.length);
+    }
+
+    const currentSlot = getCurrentTimeSlot(now);
+    const canAddReading = todayReadings.length < 5 && currentSlot && !completedSlots.includes(currentSlot);
+
+    res.json({
+      success: true,
+      data: {
+        slots: slotStatus,
+        completedCount: todayReadings.length,
+        totalSlots: 5,
+        isComplete: todayReadings.length === 5,
+        avgSystolic,
+        avgDiastolic,
+        currentSlot,
+        canAddReading
+      }
+    });
+  } catch (error) {
+    console.error('Get daily status error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error'
+    });
   }
 });
 

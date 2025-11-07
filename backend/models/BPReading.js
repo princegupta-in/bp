@@ -36,6 +36,16 @@ const bpReadingSchema = new mongoose.Schema({
   notes: {
     type: String,
     default: ''
+  },
+  timeSlot: {
+    type: String,
+    enum: ['morning', 'late-morning', 'afternoon', 'evening', 'night'],
+    required: true
+  },
+  readingDate: {
+    type: Date,
+    required: true,
+    index: true
   }
 }, {
   timestamps: true
@@ -43,6 +53,7 @@ const bpReadingSchema = new mongoose.Schema({
 
 // Index for efficient queries
 bpReadingSchema.index({ patientId: 1, timestamp: -1 });
+bpReadingSchema.index({ patientId: 1, readingDate: 1, timeSlot: 1 }, { unique: true });
 
 // Virtual for BP status
 bpReadingSchema.virtual('status').get(function() {

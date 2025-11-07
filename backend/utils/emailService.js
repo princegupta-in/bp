@@ -106,3 +106,51 @@ export const generateOTP = () => {
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
+// Send BP reading reminder email
+export const sendBPReminderEmail = async (email, patientName, timeSlotName, timeRange) => {
+  try {
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+      console.warn('Email credentials not configured. BP reminder would be sent to:', email);
+      return { success: true, message: 'Reminder logged to console (email not configured)' };
+    }
+
+    const transporter = createTransporter();
+    
+    const subject = `Time to Take Your BP Reading - ${timeSlotName}`;
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #2563eb;">BP Reading Reminder</h2>
+        <p>Hello ${patientName || 'there'},</p>
+        <p>It's time for your <strong>${timeSlotName}</strong> blood pressure reading!</p>
+        <div style="background-color: #f3f4f6; padding: 20px; margin: 20px 0; border-radius: 8px; border-left: 4px solid #2563eb;">
+          <p style="margin: 0; font-size: 18px; color: #1e40af;">
+            <strong>Time Slot:</strong> ${timeSlotName} (${timeRange})
+          </p>
+        </div>
+        <p>Please log in to your BP Monitor AI dashboard and record your blood pressure reading now.</p>
+        <div style="margin: 30px 0; text-align: center;">
+          <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}" 
+             style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+            Go to Dashboard
+          </a>
+        </div>
+        <p style="color: #6b7280; font-size: 12px; margin-top: 30px;">
+          This is an automated reminder. Regular BP monitoring helps track your health.
+        </p>
+      </div>
+    `;
+
+    const info = await transporter.sendMail({
+      from: `"BP Monitor AI" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject,
+      html
+    });
+
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('BP reminder email sending error:', error);
+    return { success: false, error: error.message };
+  }
+};
+
