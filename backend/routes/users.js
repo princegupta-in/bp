@@ -56,8 +56,22 @@ router.get('/me', async (req, res) => {
 // @route   PUT /api/users/me
 // @desc    Update current user profile
 // @access  Private
-router.put('/me', async (req, res) => {
+router.put('/me', [
+  body('bpStage').optional().isIn(['Normal', 'Elevated', 'High BP Stage 1', 'High BP Stage 2', 'Hypertensive Crisis', '']),
+  body('cholesterol').optional().isFloat({ min: 0 }),
+  body('diabetes').optional().isBoolean(),
+  body('smoker').optional().isBoolean()
+], async (req, res) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        success: false,
+        message: errors.array()[0].msg || 'Validation failed',
+        errors: errors.array()
+      });
+    }
+
     const user = await User.findById(req.user._id);
 
     if (!user) {
@@ -74,9 +88,12 @@ router.put('/me', async (req, res) => {
     Object.assign(user, updateData);
     await user.save();
 
+    // Return user without password
+    const userResponse = await User.findById(user._id).select('-password');
+
     res.json({
       success: true,
-      data: user
+      data: userResponse
     });
   } catch (error) {
     console.error('Update user profile error:', error);

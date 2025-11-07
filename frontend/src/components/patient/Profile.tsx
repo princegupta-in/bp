@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
+import { Checkbox } from '../ui/checkbox';
 import { User } from '../../App';
 import { Edit, Save, X } from 'lucide-react';
 import { BPTrendChart } from '../shared/BPTrendChart';
@@ -50,6 +51,11 @@ export function Profile({ user }: ProfileProps) {
           bloodGroup: userData.bloodGroup || '',
           phone: userData.phone || '',
           address: userData.address || '',
+          bpStage: userData.bpStage || '',
+          currentMed: userData.currentMed || '',
+          cholesterol: userData.cholesterol?.toString() || '',
+          diabetes: userData.diabetes || false,
+          smoker: userData.smoker || false,
         });
         setTempData({
           name: userData.fullName || userData.doctorName || '',
@@ -60,6 +66,11 @@ export function Profile({ user }: ProfileProps) {
           bloodGroup: userData.bloodGroup || '',
           phone: userData.phone || '',
           address: userData.address || '',
+          bpStage: userData.bpStage || '',
+          currentMed: userData.currentMed || '',
+          cholesterol: userData.cholesterol?.toString() || '',
+          diabetes: userData.diabetes || false,
+          smoker: userData.smoker || false,
         });
       }
 
@@ -79,7 +90,7 @@ export function Profile({ user }: ProfileProps) {
     }
   };
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string | boolean) => {
     setTempData(prev => ({ ...prev, [field]: value }));
   };
 
@@ -94,6 +105,11 @@ export function Profile({ user }: ProfileProps) {
         bloodGroup: tempData.bloodGroup || undefined,
         phone: tempData.phone || undefined,
         address: tempData.address || undefined,
+        bpStage: tempData.bpStage || undefined,
+        currentMed: tempData.currentMed || undefined,
+        cholesterol: tempData.cholesterol ? parseFloat(tempData.cholesterol) : undefined,
+        diabetes: tempData.diabetes || false,
+        smoker: tempData.smoker || false,
       };
 
       const response = await usersAPI.updateMe(updateData);
@@ -230,46 +246,143 @@ export function Profile({ user }: ProfileProps) {
                 rows={2}
               />
             </div>
+
+            {/* AI Medication Recommendation Fields */}
+            <div className="border-t pt-4 mt-4">
+              <h4 className="text-lg font-semibold mb-4">Health Information for AI Recommendations</h4>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="bpStage">BP Stage</Label>
+                  <select
+                    id="bpStage"
+                    value={tempData.bpStage}
+                    onChange={(e) => handleInputChange('bpStage', e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="">Select BP Stage</option>
+                    <option value="Normal">Normal</option>
+                    <option value="Elevated">Elevated</option>
+                    <option value="High BP Stage 1">High BP Stage 1</option>
+                    <option value="High BP Stage 2">High BP Stage 2</option>
+                    <option value="Hypertensive Crisis">Hypertensive Crisis</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="currentMed">Current Medication</Label>
+                  <Input
+                    id="currentMed"
+                    value={tempData.currentMed}
+                    onChange={(e) => handleInputChange('currentMed', e.target.value)}
+                    placeholder="e.g., Amlodipine"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cholesterol">Cholesterol (mg/dL)</Label>
+                  <Input
+                    id="cholesterol"
+                    type="number"
+                    value={tempData.cholesterol}
+                    onChange={(e) => handleInputChange('cholesterol', e.target.value)}
+                    placeholder="e.g., 200"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="diabetes">Diabetes</Label>
+                  <div className="flex items-center gap-2 pt-2">
+                    <Checkbox
+                      id="diabetes"
+                      checked={tempData.diabetes}
+                      onCheckedChange={(checked) => handleInputChange('diabetes', checked as boolean)}
+                    />
+                    <Label htmlFor="diabetes" className="cursor-pointer">
+                      I have diabetes
+                    </Label>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="smoker">Smoker</Label>
+                  <div className="flex items-center gap-2 pt-2">
+                    <Checkbox
+                      id="smoker"
+                      checked={tempData.smoker}
+                      onCheckedChange={(checked) => handleInputChange('smoker', checked as boolean)}
+                    />
+                    <Label htmlFor="smoker" className="cursor-pointer">
+                      I am a current smoker
+                    </Label>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         ) : (
-          <div className="grid md:grid-cols-2 gap-6">
-            <div>
-              <p className="text-sm text-muted-foreground">Full Name</p>
-              <p>{profileData.name}</p>
+          <>
+            <div className="grid md:grid-cols-2 gap-6">
+              <div>
+                <p className="text-sm text-muted-foreground">Full Name</p>
+                <p>{profileData.name}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Age</p>
+                <p>{profileData.age} years</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Gender</p>
+                <p>{profileData.gender}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Blood Group</p>
+                <p>{profileData.bloodGroup}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Height</p>
+                <p>{profileData.height} cm</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Weight</p>
+                <p>{profileData.weight} kg</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Phone Number</p>
+                <p>{profileData.phone}</p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Email</p>
+                <p>{user.email}</p>
+              </div>
+              <div className="md:col-span-2">
+                <p className="text-sm text-muted-foreground mb-1">Address</p>
+                <p>{profileData.address}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Age</p>
-              <p>{profileData.age} years</p>
+
+            {/* AI Medication Recommendation Fields Display */}
+            <div className="border-t pt-4 mt-4">
+              <h4 className="text-lg font-semibold mb-4">Health Information for AI Recommendations</h4>
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <p className="text-sm text-muted-foreground">BP Stage</p>
+                  <p>{profileData.bpStage || 'Not set'}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Current Medication</p>
+                  <p>{profileData.currentMed || 'None'}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Cholesterol</p>
+                  <p>{profileData.cholesterol ? `${profileData.cholesterol} mg/dL` : 'Not set'}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Diabetes</p>
+                  <p>{profileData.diabetes ? 'Yes' : 'No'}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Smoker</p>
+                  <p>{profileData.smoker ? 'Yes' : 'No'}</p>
+                </div>
+              </div>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Gender</p>
-              <p>{profileData.gender}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Blood Group</p>
-              <p>{profileData.bloodGroup}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Height</p>
-              <p>{profileData.height} cm</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Weight</p>
-              <p>{profileData.weight} kg</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Phone Number</p>
-              <p>{profileData.phone}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Email</p>
-              <p>{user.email}</p>
-            </div>
-            <div className="md:col-span-2">
-              <p className="text-sm text-muted-foreground mb-1">Address</p>
-              <p>{profileData.address}</p>
-            </div>
-          </div>
+          </>
         )}
       </Card>
 

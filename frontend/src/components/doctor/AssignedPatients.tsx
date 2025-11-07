@@ -219,7 +219,7 @@ export function AssignedPatients() {
                       <div className="text-center py-8">Loading patient details...</div>
                     ) : patientDetails ? (
                       <div className="space-y-6">
-                        <div className="grid md:grid-cols-2 gap-4">
+                        <div className="grid md:grid-cols-2 gap-4 mb-4">
                           <div>
                             <p className="text-sm text-muted-foreground">Age</p>
                             <p>{patientAge} years</p>
@@ -235,6 +235,33 @@ export function AssignedPatients() {
                           <div>
                             <p className="text-sm text-muted-foreground">Email</p>
                             <p>{patient.email || 'N/A'}</p>
+                          </div>
+                        </div>
+
+                        {/* AI Medication Recommendation Fields */}
+                        <div className="border-t pt-4">
+                          <h4 className="text-sm font-semibold mb-3">Health Information for AI Recommendations</h4>
+                          <div className="grid md:grid-cols-5 gap-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                            <div>
+                              <p className="text-xs text-muted-foreground">BP Stage</p>
+                              <p className="text-sm font-medium">{patientDetails.patient?.bpStage || 'Not set'}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-muted-foreground">Current Medication</p>
+                              <p className="text-sm font-medium">{patientDetails.patient?.currentMed || 'None'}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-muted-foreground">Cholesterol</p>
+                              <p className="text-sm font-medium">{patientDetails.patient?.cholesterol ? `${patientDetails.patient.cholesterol} mg/dL` : 'Not set'}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-muted-foreground">Diabetes</p>
+                              <p className="text-sm font-medium">{patientDetails.patient?.diabetes ? 'Yes' : 'No'}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-muted-foreground">Smoker</p>
+                              <p className="text-sm font-medium">{patientDetails.patient?.smoker ? 'Yes' : 'No'}</p>
+                            </div>
                           </div>
                         </div>
 

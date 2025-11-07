@@ -309,7 +309,7 @@ export function ReviewAdvice() {
                         {patientOverview?.patient && (
                           <div>
                             <h4 className="mb-3">Patient Profile</h4>
-                            <div className="grid md:grid-cols-4 gap-4 p-4 bg-accent rounded-lg">
+                            <div className="grid md:grid-cols-4 gap-4 p-4 bg-accent rounded-lg mb-4">
                               <div>
                                 <p className="text-sm text-muted-foreground">Height</p>
                                 <p>{patientOverview.patient.height || 'N/A'} {patientOverview.patient.height ? 'cm' : ''}</p>
@@ -329,6 +329,30 @@ export function ReviewAdvice() {
                                     ? (patientOverview.patient.weight / Math.pow(patientOverview.patient.height / 100, 2)).toFixed(1)
                                     : 'N/A'}
                                 </p>
+                              </div>
+                            </div>
+                            
+                            {/* AI Medication Recommendation Fields */}
+                            <div className="grid md:grid-cols-5 gap-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                              <div>
+                                <p className="text-sm text-muted-foreground">BP Stage</p>
+                                <p className="font-medium">{patientOverview.patient.bpStage || 'Not set'}</p>
+                              </div>
+                              <div>
+                                <p className="text-sm text-muted-foreground">Current Medication</p>
+                                <p className="font-medium">{patientOverview.patient.currentMed || 'None'}</p>
+                              </div>
+                              <div>
+                                <p className="text-sm text-muted-foreground">Cholesterol</p>
+                                <p className="font-medium">{patientOverview.patient.cholesterol ? `${patientOverview.patient.cholesterol} mg/dL` : 'Not set'}</p>
+                              </div>
+                              <div>
+                                <p className="text-sm text-muted-foreground">Diabetes</p>
+                                <p className="font-medium">{patientOverview.patient.diabetes ? 'Yes' : 'No'}</p>
+                              </div>
+                              <div>
+                                <p className="text-sm text-muted-foreground">Smoker</p>
+                                <p className="font-medium">{patientOverview.patient.smoker ? 'Yes' : 'No'}</p>
                               </div>
                             </div>
                           </div>

@@ -29,6 +29,11 @@ export function PatientRegistration({ onNavigate, onRegister }: PatientRegistrat
     address: '',
     email: '',
     password: '',
+    bpStage: '',
+    currentMed: '',
+    cholesterol: '',
+    diabetes: false,
+    smoker: false,
   });
 
   const [selectedDoctors, setSelectedDoctors] = useState<string[]>([]);
@@ -57,7 +62,7 @@ export function PatientRegistration({ onNavigate, onRegister }: PatientRegistrat
     fetchDoctors();
   }, []);
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string | boolean) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
@@ -125,6 +130,11 @@ export function PatientRegistration({ onNavigate, onRegister }: PatientRegistrat
         bloodGroup: formData.bloodGroup || undefined,
         phone: formData.phone || undefined,
         address: formData.address || undefined,
+        bpStage: formData.bpStage || undefined,
+        currentMed: formData.currentMed || undefined,
+        cholesterol: formData.cholesterol ? parseFloat(formData.cholesterol) : undefined,
+        diabetes: formData.diabetes || false,
+        smoker: formData.smoker || false,
       };
 
       // Include doctorIds if selected (convert to array of strings)
@@ -251,6 +261,74 @@ export function PatientRegistration({ onNavigate, onRegister }: PatientRegistrat
                 placeholder="Previous conditions, allergies, medications, etc."
                 rows={4}
               />
+            </div>
+
+            {/* Health Information for AI Recommendations */}
+            <div>
+              <h2 className="text-xl mb-4">Health Information for AI Recommendations</h2>
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="bpStage">BP Stage</Label>
+                  <select
+                    id="bpStage"
+                    value={formData.bpStage}
+                    onChange={(e) => handleInputChange('bpStage', e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="">Select BP Stage</option>
+                    <option value="Normal">Normal</option>
+                    <option value="Elevated">Elevated</option>
+                    <option value="High BP Stage 1">High BP Stage 1</option>
+                    <option value="High BP Stage 2">High BP Stage 2</option>
+                    <option value="Hypertensive Crisis">Hypertensive Crisis</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="currentMed">Current Medication</Label>
+                  <Input
+                    id="currentMed"
+                    value={formData.currentMed}
+                    onChange={(e) => handleInputChange('currentMed', e.target.value)}
+                    placeholder="e.g., Amlodipine"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cholesterol">Cholesterol (mg/dL)</Label>
+                  <Input
+                    id="cholesterol"
+                    type="number"
+                    value={formData.cholesterol}
+                    onChange={(e) => handleInputChange('cholesterol', e.target.value)}
+                    placeholder="e.g., 200"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="diabetes">Diabetes</Label>
+                  <div className="flex items-center gap-2 pt-2">
+                    <Checkbox
+                      id="diabetes"
+                      checked={formData.diabetes}
+                      onCheckedChange={(checked) => handleInputChange('diabetes', checked as boolean)}
+                    />
+                    <Label htmlFor="diabetes" className="cursor-pointer">
+                      I have diabetes
+                    </Label>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="smoker">Smoker</Label>
+                  <div className="flex items-center gap-2 pt-2">
+                    <Checkbox
+                      id="smoker"
+                      checked={formData.smoker}
+                      onCheckedChange={(checked) => handleInputChange('smoker', checked as boolean)}
+                    />
+                    <Label htmlFor="smoker" className="cursor-pointer">
+                      I am a current smoker
+                    </Label>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Contact Information */}

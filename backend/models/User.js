@@ -121,6 +121,28 @@ const userSchema = new mongoose.Schema({
   emailVerified: {
     type: Boolean,
     default: false
+  },
+  // AI Medication Recommendation Fields
+  bpStage: {
+    type: String,
+    enum: ['Normal', 'Elevated', 'High BP Stage 1', 'High BP Stage 2', 'Hypertensive Crisis', ''],
+    default: ''
+  },
+  currentMed: {
+    type: String,
+    default: ''
+  },
+  cholesterol: {
+    type: Number,
+    default: null
+  },
+  diabetes: {
+    type: Boolean,
+    default: false
+  },
+  smoker: {
+    type: Boolean,
+    default: false
   }
 }, {
   timestamps: true
